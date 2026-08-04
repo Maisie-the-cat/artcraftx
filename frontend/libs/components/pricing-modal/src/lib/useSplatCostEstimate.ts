@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { ModelPage } from "@storyteller/ui-model-selector";
 import { Model } from "@storyteller/model-list";
-import { GenerationProvider } from "@storyteller/api-enums";
 import {
   EstimateSplatCost,
   isEstimateSplatCostSuccess,
-  type CommonSplatModel,
 } from "@storyteller/tauri-api";
 import { useCostBreakdownModalStore } from "./cost-breakdown-modal-store";
 
@@ -26,22 +24,19 @@ export function useSplatCostEstimate(
       return;
     }
 
-    const commonModel = selectedModel.tauriId as CommonSplatModel;
+    const commonModel = selectedModel.tauriId;
     if (!commonModel) {
       setEstimatedCreditsForPage(activePage, null);
       return;
     }
 
-    const provider =
-      (selectedProvider as GenerationProvider | null | undefined) ??
-      GenerationProvider.Artcraft;
-
     setIsLoading(true);
 
     EstimateSplatCost({
       model: commonModel,
-      provider,
-      has_reference_image: true,
+      // Splat generation is image-driven; assume one reference image so the
+      // estimate matches what the page will actually send.
+      reference_image_media_tokens: ["m_placeholder"],
     })
       .then((result) => {
         if (isEstimateSplatCostSuccess(result)) {

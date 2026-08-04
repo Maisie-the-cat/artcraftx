@@ -2,29 +2,37 @@ use crate::commands::response::failure_response_wrapper::{CommandErrorResponseWr
 use crate::commands::response::shorthand::ResponseOrError;
 use crate::commands::response::success_response_wrapper::SerializeMarker;
 use crate::state::app_env_configs::app_env_configs::AppEnvConfigs;
-use artcraft_client::api_defs::generate::cost_estimate::estimate_splat_cost::{
-  EstimateSplatCostError, EstimateSplatCostErrorType, EstimateSplatCostRequest,
-  EstimateSplatCostResponse,
-};
-use artcraft_client::endpoints::generate::cost_estimate::splat::estimate_splat_cost::estimate_splat_cost;
+use artcraft_client::api_defs::omni_gen::cost_and_generate_requests::omni_gen_splat_cost_and_generate_request::OmniGenSplatCostAndGenerateRequest;
+use artcraft_client::api_defs::omni_gen::cost_response::omni_gen_splat_cost_response::OmniGenSplatCostResponse;
+use artcraft_client::endpoints::omni_gen::cost::splat::omni_gen_splat_cost::{omni_gen_splat_cost, OmniGenSplatCostArgs};
 use log::debug;
+use serde_derive::Serialize;
 use tauri::State;
 
-impl SerializeMarker for EstimateSplatCostResponse {}
+impl SerializeMarker for OmniGenSplatCostResponse {}
 
+#[derive(Serialize)]
+pub struct EstimateSplatCostError {
+  pub success: bool,
+  pub error_message: String,
+}
+
+/// Estimate the cost of a splat generation via the omni cost endpoint.
+/// (Migrated from the legacy `/v1/generate/cost_estimate/splat`, which does
+/// not know the Marble 1.x models.)
+/// Anonymous: no credentials are needed for a baseline estimate.
 #[tauri::command]
 pub async fn estimate_splat_cost_command(
-  request: EstimateSplatCostRequest,
+  request: OmniGenSplatCostAndGenerateRequest,
   app_env_configs: State<'_, AppEnvConfigs>,
-) -> ResponseOrError<EstimateSplatCostResponse, EstimateSplatCostError> {
+) -> ResponseOrError<OmniGenSplatCostResponse, EstimateSplatCostError> {
   debug!("estimate_splat_cost_command called");
 
-  let result = estimate_splat_cost(
-    &app_env_configs.storyteller_host,
-    None, // Credentials are not required for this endpoint.
-    request,
-  )
-  .await;
+  let result = omni_gen_splat_cost(OmniGenSplatCostArgs {
+    api_host: &app_env_configs.storyteller_host,
+    api_or_web_creds: None,
+    request: &request,
+  }).await;
 
   match result {
     Ok(response) => Ok(response.into()),
@@ -34,7 +42,6 @@ pub async fn estimate_splat_cost_command(
       error_type: None,
       error_details: Some(EstimateSplatCostError {
         success: false,
-        error_type: EstimateSplatCostErrorType::InvalidInput,
         error_message: err.to_string(),
       }),
     }),
